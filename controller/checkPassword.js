@@ -1,0 +1,62 @@
+const UserModel = require("../models/UserModel");
+const bcryptjs = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+async function checkPassword(request, response) {
+  try {
+    const { password, userId } = request.body;
+    // 🛑 Check if userId is provided
+    if (!userId) {
+      return response.status(400).json({
+        message: "User ID is required",
+        error: true,
+      });
+    }
+
+    const user = await UserModel.findById(userId);
+
+    // 🛑 Check if user exists
+    if (!user) {
+      return response.status(404).json({
+        message: "User not found",
+        error: true,
+      });
+    }
+
+    const verifyPassword = await bcryptjs.compare(password, user.password);
+
+    if (!verifyPassword) {
+      return response.status(400).json({
+        message: "Password not matched",
+        error: true,
+      });
+    }
+
+    const tokenData = {
+      id: user._id,
+      email: user.email,
+    };
+
+    const token = await jwt.sign(tokenData, process.env.JWT_SECRET_KEY, {
+      expiresIn: "1d",
+    });
+
+    const cookieOptions = {
+      http: true,
+      secure: true,
+    };
+
+    return response.cookie("token", token, cookieOptions).status(200).json({
+      message: "Login Successfully",
+      token: token,
+      success: true,
+    });
+  } catch (error) {
+    response.status(500).json({
+      message: error.message || error,
+      error: true,
+    });
+  }
+}
+
+module.exports = checkPassword;
